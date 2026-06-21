@@ -10,7 +10,7 @@ const Navbar = ({
   setSearchQuery, 
   setSelectedCategory, 
   user, 
-  setUser, 
+  handleLogout,
   setIsLoginOpen, 
   setIsCartOpen, 
   cartCount 
@@ -18,14 +18,12 @@ const Navbar = ({
   return (
     <header className="navbar-wrapper">
       <nav className="navbar-container">
-        {/* Top Row: Brand, Search, User/Cart Actions */}
         <div className="nav-top-row">
           <div className="nav-brand" onClick={() => { setActiveView('home'); setSelectedCategory('all'); }}>
             <img src={logo} alt="PC ASSEMBLY Logo" className="brand-logo-img" />
             <span className="brand-text">PC<span className="text-accent"> ASSEMBLY</span></span>
           </div>
 
-          {/* Mockup Fusion Search Bar */}
           <div className="nav-search-bar">
             <span className="search-icon"><Search size={18} /></span>
             <input 
@@ -51,12 +49,11 @@ const Navbar = ({
           </div>
 
           <div className="nav-actions">
-            {/* User Account Button */}
             {user ? (
               <div className="user-profile-menu">
                 <div className="avatar"><User size={20} /></div>
                 <span className="user-email">{user.email.split('@')[0]}</span>
-                <button className="btn-logout" onClick={() => setUser(null)}>Salir</button>
+                <button className="btn-logout" onClick={handleLogout}>Salir</button>
               </div>
             ) : (
               <button className="nav-btn-action btn-glass" onClick={() => setIsLoginOpen(true)}>
@@ -65,7 +62,6 @@ const Navbar = ({
               </button>
             )}
 
-            {/* Shopping Cart Button */}
             <button className="nav-btn-action btn-primary-solid" onClick={() => setIsCartOpen(true)}>
               <span className="btn-icon"><ShoppingCart size={20} /></span>
               <span className="btn-label">Mi Carrito</span>
@@ -74,7 +70,6 @@ const Navbar = ({
           </div>
         </div>
 
-        {/* Bottom Row: Navigation Links */}
         <div className="nav-bottom-row">
           <ul className="nav-navlist">
             <li>
