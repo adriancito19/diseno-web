@@ -6,12 +6,11 @@ const CartModal = ({
   isCartOpen, 
   setIsCartOpen, 
   cart, 
-  setCart, 
   updateCartQuantity, 
   removeFromCart, 
   getCartTotal, 
   getCartCount,
-  setActiveView 
+  onCheckout
 }) => {
   if (!isCartOpen) return null;
 
@@ -59,7 +58,7 @@ const CartModal = ({
             <div className="empty-cart-state">
               <span className="empty-cart-icon"><ShoppingCart size={64} strokeWidth={1} /></span>
               <p>Tu carrito está vacío</p>
-              <button className="btn-primary-solid" onClick={() => { setIsCartOpen(false); setActiveView('catalog'); }}>
+              <button className="btn-primary-solid" onClick={() => { setIsCartOpen(false); }}>
                 Explorar Catálogo
               </button>
             </div>
@@ -75,11 +74,7 @@ const CartModal = ({
             <p className="shipping-note"><Truck size={14} /> Envío gratuito y seguro de tránsito gaming incluido.</p>
             <button 
               className="btn-checkout"
-              onClick={() => {
-                alert('¡Compra Procesada! (Simulación de pasarela de pago)');
-                setCart([]);
-                setIsCartOpen(false);
-              }}
+              onClick={onCheckout}
             >
               Proceder al Pago
             </button>

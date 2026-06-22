@@ -1,8 +1,11 @@
 import { useState, useMemo, useEffect } from 'react';
 import './App.css';
+import { supabase } from './services/supabaseClient';
+import { getProductos } from './services/productosService';
+import { crearPedido } from './services/pedidosService';
 
 // Constants
-import { INITIAL_PRODUCTS, BUILDER_OPTIONS, COMPONENT_PRODUCTS } from './constants/products';
+import { BUILDER_OPTIONS } from './constants/products';
 
 // Components
 import Navbar from './components/Navbar/Navbar';
@@ -17,10 +20,7 @@ import LoginModal from './components/Modals/LoginModal';
 import Contact from './components/Contact/Contact';
 
 function App() {
-  // Main view state
   const [activeView, setActiveView] = useState('home');
-
-  // Product modal state
   const [modalProduct, setModalProduct] = useState(null);
 
   const viewProductDetail = (product) => {
@@ -35,7 +35,6 @@ function App() {
     window.scrollTo(0, 0);
   };
 
-  // Store states
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [cart, setCart] = useState([]);
@@ -43,11 +42,16 @@ function App() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [user, setUser] = useState(null);
 
-  // Login form state
+  // Login/registro form state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [loginNombre, setLoginNombre] = useState('');
+  const [authError, setAuthError] = useState('');
 
-  // PC Builder State
+  // Productos desde Supabase
+  const [dbProducts, setDbProducts] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+
   const [builderConfig, setBuilderConfig] = useState({
     cpu: BUILDER_OPTIONS.cpu[0],
     gpu: BUILDER_OPTIONS.gpu[2],
@@ -56,10 +60,29 @@ function App() {
     gabinete: BUILDER_OPTIONS.gabinete[0]
   });
 
-  // Filtered products list
+  // Mantiene la sesión sincronizada con Supabase Auth
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  // Carga los productos reales desde la base de datos
+  useEffect(() => {
+    getProductos().then((data) => {
+      setDbProducts(data);
+      setProductsLoading(false);
+    });
+  }, []);
+
   const products = useMemo(() => {
-    const allAvailable = [...INITIAL_PRODUCTS, ...COMPONENT_PRODUCTS];
-    let filtered = allAvailable;
+    let filtered = dbProducts;
     if (selectedCategory !== 'all') {
       filtered = filtered.filter((product) => product.category === selectedCategory);
     }
@@ -72,9 +95,8 @@ function App() {
       );
     }
     return filtered;
-  }, [searchQuery, selectedCategory]);
+  }, [dbProducts, searchQuery, selectedCategory]);
 
-  // Cart operations
   const addToCart = (product) => {
     setCart((prevCart) => {
       const existing = prevCart.find(item => item.id === product.id && !item.isCustom);
@@ -137,16 +159,68 @@ function App() {
     setIsCartOpen(true);
   };
 
-  // Login handler
-  const handleLogin = (e) => {
+  // Login real con Supabase Auth
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (loginEmail.trim() !== '') {
-      setUser({ email: loginEmail });
-      setIsLoginOpen(false);
-      setLoginEmail('');
-      setLoginPassword('');
+    setAuthError('');
+    const { error } = await supabase.auth.signInWithPassword({
+      email: loginEmail,
+      password: loginPassword,
+    });
+    if (error) {
+      setAuthError(error.message);
+      return;
     }
+    setIsLoginOpen(false);
+    setLoginEmail('');
+    setLoginPassword('');
   };
+
+  // Registro real con Supabase Auth
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    const { error } = await supabase.auth.signUp({
+      email: loginEmail,
+      password: loginPassword,
+      options: {
+        data: { nombre: loginNombre }
+      }
+    });
+    if (error) {
+      setAuthError(error.message);
+      return;
+    }
+    setIsLoginOpen(false);
+    setLoginEmail('');
+    setLoginPassword('');
+    setLoginNombre('');
+    setAuthError('¡Cuenta creada! Revisa tu correo para confirmarla antes de iniciar sesión.');
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+  };
+
+  const handleCheckout = async () => {
+  if (!user) {
+    setIsCartOpen(false);
+    setIsLoginOpen(true);
+    return;
+  }
+
+  const total = getCartTotal();
+  const { error } = await crearPedido(user.id, cart, total);
+
+  if (error) {
+    alert('Hubo un problema al procesar tu pedido: ' + error.message);
+    return;
+  }
+
+  alert('¡Compra Procesada! Tu pedido fue registrado.');
+  setCart([]);
+  setIsCartOpen(false);
+};
 
   return (
     <div className="app-container">
@@ -157,7 +231,7 @@ function App() {
         setSearchQuery={setSearchQuery}
         setSelectedCategory={setSelectedCategory}
         user={user}
-        setUser={setUser}
+        handleLogout={handleLogout}
         setIsLoginOpen={setIsLoginOpen}
         setIsCartOpen={setIsCartOpen}
         cartCount={getCartCount()}
@@ -172,8 +246,28 @@ function App() {
               setSearchQuery={setSearchQuery}
             />
             <Advantages />
+            {productsLoading ? (
+              <p style={{ textAlign: 'center', padding: '40px' }}>Cargando productos...</p>
+            ) : (
+              <Catalog 
+                products={products.slice(0, 3)} 
+                selectedCategory={selectedCategory}
+                setSelectedCategory={setSelectedCategory}
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                onProductClick={viewProductDetail}
+                onAddToCart={addToCart}
+              />
+            )}
+          </>
+        )}
+
+        {activeView === 'catalog' && (
+          productsLoading ? (
+            <p style={{ textAlign: 'center', padding: '40px' }}>Cargando productos...</p>
+          ) : (
             <Catalog 
-              products={products.filter(p => !p.isComponent).slice(0, 3)} 
+              products={products}
               selectedCategory={selectedCategory}
               setSelectedCategory={setSelectedCategory}
               searchQuery={searchQuery}
@@ -181,19 +275,7 @@ function App() {
               onProductClick={viewProductDetail}
               onAddToCart={addToCart}
             />
-          </>
-        )}
-
-        {activeView === 'catalog' && (
-          <Catalog 
-            products={products}
-            selectedCategory={selectedCategory}
-            setSelectedCategory={setSelectedCategory}
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            onProductClick={viewProductDetail}
-            onAddToCart={addToCart}
-          />
+          )
         )}
 
         {activeView === 'product-detail' && (
@@ -202,6 +284,7 @@ function App() {
             closeProductDetail={closeProductDetail}
             addToCart={addToCart}
             viewProductDetail={viewProductDetail}
+            products={dbProducts}
           />
         )}
 
@@ -227,22 +310,25 @@ function App() {
         isCartOpen={isCartOpen}
         setIsCartOpen={setIsCartOpen}
         cart={cart}
-        setCart={setCart}
         updateCartQuantity={updateCartQuantity}
         removeFromCart={removeFromCart}
         getCartTotal={getCartTotal}
         getCartCount={getCartCount}
-        setActiveView={setActiveView}
+        onCheckout={handleCheckout}
       />
 
       <LoginModal 
         isLoginOpen={isLoginOpen}
         setIsLoginOpen={setIsLoginOpen}
         handleLogin={handleLogin}
+        handleRegister={handleRegister}
         loginEmail={loginEmail}
         setLoginEmail={setLoginEmail}
         loginPassword={loginPassword}
         setLoginPassword={setLoginPassword}
+        loginNombre={loginNombre}
+        setLoginNombre={setLoginNombre}
+        authError={authError}
       />
     </div>
   );
