@@ -2,6 +2,7 @@ import React from 'react';
 import './PCBuilder.css';
 import { BUILDER_OPTIONS } from '../../constants/products';
 import { ShoppingCart, ShieldCheck, Cpu, HardDrive, Layout, Monitor as GpuIcon, Disc } from 'lucide-react';
+import PCScene from './PCScene';
 
 const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
   const totalPrice = builderConfig.cpu.price + 
@@ -135,13 +136,11 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
 
           {/* Right Column: Visual Summary and Price Live Calculator */}
           <div className="builder-preview-sticky-card">
-            <div className="builder-live-render-box">
-              <div className="render-glow-pulse"></div>
-              <img 
-                src={builderConfig.gabinete.id === 'ice' ? '/images/pc_2_1779304486929.png' : '/images/pc_1_1779304111464.png'} 
-                alt="Nova Custom PC Live Render" 
-                className="builder-rendered-image"
-              />
+            <div className="builder-live-render-box" style={{ padding: 0, overflow: 'hidden' }}>
+              <div className="render-glow-pulse" style={{ zIndex: 0 }}></div>
+              <div style={{ position: 'relative', zIndex: 1, height: '450px' }}>
+                <PCScene builderConfig={builderConfig} />
+              </div>
               <div className="builder-gabinete-label">
                 {builderConfig.gabinete.name}
               </div>

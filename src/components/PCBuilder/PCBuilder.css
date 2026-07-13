@@ -129,7 +129,7 @@
 
 .builder-live-render-box {
   background: #000;
-  height: 240px;
+  height: 450px;
   border-radius: 12px;
   border: 1px solid var(--border-glass);
   display: flex;
