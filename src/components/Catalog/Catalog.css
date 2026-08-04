@@ -254,6 +254,12 @@
   box-shadow: var(--shadow-subtle);
 }
 
+.btn-add-to-cart:disabled,
+.btn-add-to-cart-large:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 /* Hover effects */
 .product-card-modern:hover {
   border-color: var(--border-glass-bright);

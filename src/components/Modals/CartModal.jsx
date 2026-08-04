@@ -1,4 +1,3 @@
-import React from 'react';
 import './Modals.css';
 import { X, ShoppingCart, Truck, Plus, Minus, Trash2 } from 'lucide-react';
 
@@ -10,7 +9,10 @@ const CartModal = ({
   removeFromCart, 
   getCartTotal, 
   getCartCount,
-  onCheckout
+  onCheckout,
+  onExploreCatalog,
+  isProcessing,
+  message,
 }) => {
   if (!isCartOpen) return null;
 
@@ -41,7 +43,13 @@ const CartModal = ({
                     <div className="quantity-adjuster">
                       <button onClick={() => updateCartQuantity(item.id, item.quantity - 1)}><Minus size={14} /></button>
                       <span>{item.quantity}</span>
-                      <button onClick={() => updateCartQuantity(item.id, item.quantity + 1)}><Plus size={14} /></button>
+                      <button
+                        disabled={!item.isCustom && item.quantity >= item.stock}
+                        onClick={() => updateCartQuantity(item.id, item.quantity + 1)}
+                        title={!item.isCustom && item.quantity >= item.stock ? 'Stock máximo alcanzado' : 'Aumentar cantidad'}
+                      >
+                        <Plus size={14} />
+                      </button>
                     </div>
                     <button className="btn-remove-item" onClick={() => removeFromCart(item.id)}>
                       <Trash2 size={14} />
@@ -58,12 +66,18 @@ const CartModal = ({
             <div className="empty-cart-state">
               <span className="empty-cart-icon"><ShoppingCart size={64} strokeWidth={1} /></span>
               <p>Tu carrito está vacío</p>
-              <button className="btn-primary-solid" onClick={() => { setIsCartOpen(false); }}>
+              <button className="btn-primary-solid" onClick={onExploreCatalog}>
                 Explorar Catálogo
               </button>
             </div>
           )}
         </div>
+
+        {message?.message && (
+          <p className={`cart-status-message ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>
+            {message.message}
+          </p>
+        )}
 
         {cart.length > 0 && (
           <div className="cart-panel-footer">
@@ -75,8 +89,9 @@ const CartModal = ({
             <button 
               className="btn-checkout"
               onClick={onCheckout}
+              disabled={isProcessing}
             >
-              Proceder al Pago
+              {isProcessing ? 'Procesando pedido...' : 'Proceder al Pago'}
             </button>
           </div>
         )}

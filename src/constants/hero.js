@@ -17,7 +17,8 @@ export const HERO_SLIDES = [
     badge: "MÁS VENDIDO",
     isRTXLaunch: false,
     ctaLink: 'catalog',
-    categoryFilter: 'desktops'
+    categoryFilter: 'desktops',
+    productId: 2
   },
   {
     title: "PORTÁTILES AERO 16",
@@ -28,6 +29,7 @@ export const HERO_SLIDES = [
     badge: "EDICIÓN LIMITADA",
     isRTXLaunch: false,
     ctaLink: 'catalog',
-    categoryFilter: 'laptops'
+    categoryFilter: 'laptops',
+    productId: 4
   }
 ];

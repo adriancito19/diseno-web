@@ -1,37 +1,31 @@
 import { supabase } from './supabaseClient';
 
-export const crearPedido = async (userId, cart, total) => {
-  // 1. Crear el pedido
-  const { data: pedido, error: pedidoError } = await supabase
-    .from('pedidos')
-    .insert({ id_usuario: userId, total, estado_pedido: 'pendiente' })
-    .select()
-    .single();
+const buildRpcItems = (cart) => cart.map((item) => {
+  const quantity = Math.max(1, Number.parseInt(item.quantity, 10) || 1);
 
-  if (pedidoError) {
-    return { error: pedidoError };
+  if (item.isCustom) {
+    return {
+      config_pc: item.configPc,
+      cantidad: quantity,
+    };
   }
 
-  // 2. Crear los items del pedido (solo productos del catálogo,
-  // los custom del PC Builder no tienen id_producto real todavía)
-  const itemsCatalogo = cart.filter(item => !item.isCustom);
+  return {
+    id_producto: Number(item.id),
+    cantidad: quantity,
+  };
+});
 
-  if (itemsCatalogo.length > 0) {
-    const itemsToInsert = itemsCatalogo.map(item => ({
-      id_pedido: pedido.id_pedido,
-      id_producto: item.id,
-      cantidad: item.quantity,
-      precio_unitario: item.price,
-    }));
-
-    const { error: itemsError } = await supabase
-      .from('pedidos_items')
-      .insert(itemsToInsert);
-
-    if (itemsError) {
-      return { error: itemsError };
-    }
+export const crearPedido = async (cart) => {
+  if (!Array.isArray(cart) || cart.length === 0) {
+    return { error: new Error('El carrito está vacío.') };
   }
 
-  return { data: pedido };
+  const items = buildRpcItems(cart);
+  const { data, error } = await supabase.rpc('crear_pedido', {
+    p_items: items,
+    p_idempotency_key: crypto.randomUUID(),
+  });
+
+  return { data, error };
 };

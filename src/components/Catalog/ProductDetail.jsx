@@ -1,7 +1,37 @@
-import React from 'react';
 import './ProductDetail.css';
 
-const ProductDetail = ({ modalProduct, closeProductDetail, addToCart, viewProductDetail, products }) => {
+const ProductDetail = ({
+  modalProduct,
+  closeProductDetail,
+  addToCart,
+  viewProductDetail,
+  products,
+  status,
+  errorMessage,
+  onRetry,
+}) => {
+  if (status === 'loading') {
+    return (
+      <section className="product-detail-view-section section-padding-large">
+        <div className="container no-products-found" role="status">
+          <h3>Cargando producto...</h3>
+        </div>
+      </section>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <section className="product-detail-view-section section-padding-large">
+        <div className="container no-products-found" role="alert">
+          <h3>No pudimos cargar el producto</h3>
+          <p>{errorMessage}</p>
+          <button className="btn-outline-glass" onClick={onRetry}>Reintentar</button>
+        </div>
+      </section>
+    );
+  }
+
   if (!modalProduct) return null;
 
   return (
@@ -21,17 +51,15 @@ const ProductDetail = ({ modalProduct, closeProductDetail, addToCart, viewProduc
               <span className="product-modal-category">{modalProduct.category.toUpperCase()}</span>
               <h2 className="product-modal-title">{modalProduct.name}</h2>
               
-              <div className="product-modal-rating">
-                ⭐⭐⭐⭐⭐ <span className="rating-count">(128 valoraciones)</span>
-              </div>
-              
-              <p className="product-modal-desc">{modalProduct.description}</p>
+              {modalProduct.description && (
+                <p className="product-modal-desc">{modalProduct.description}</p>
+              )}
               
               <div className="product-modal-specs">
                 <h4>Especificaciones Técnicas</h4>
                 <ul>
                   {modalProduct.specs.map((spec, i) => (
-                    <li key={i}><strong>{spec.split(' ')[0]}</strong> {spec.substring(spec.indexOf(' ') + 1)}</li>
+                    <li key={i}>{spec}</li>
                   ))}
                 </ul>
               </div>
@@ -41,16 +69,22 @@ const ProductDetail = ({ modalProduct, closeProductDetail, addToCart, viewProduc
               <div className="buy-box-card">
                 <div className="buy-box-price">${modalProduct.price.toLocaleString()}</div>
                 <div className="buy-box-delivery">
-                  Entrega <strong>Gratis</strong> el <span>Jueves, 28 de Mayo</span>
+                  Entrega estimada en <strong>5–7 días laborables</strong>
                 </div>
-                <div className="buy-box-stock">En Stock</div>
-                <button className="btn-primary-solid btn-add-to-cart-large" onClick={() => addToCart(modalProduct)}>
-                  Añadir al Carrito
+                <div className="buy-box-stock">
+                  {modalProduct.stock > 0
+                    ? `${modalProduct.stock} unidad(es) disponibles`
+                    : 'Agotado'}
+                </div>
+                <button
+                  className="btn-primary-solid btn-add-to-cart-large"
+                  disabled={modalProduct.stock <= 0}
+                  onClick={() => addToCart(modalProduct)}
+                >
+                  {modalProduct.stock > 0 ? 'Añadir al Carrito' : 'Producto agotado'}
                 </button>
                 <div className="buy-box-meta">
-                  <p>Envío desde <span>Nova Gaming</span></p>
-                  <p>Vendido por <span>Nova Gaming</span></p>
-                  <p>Devoluciones <span>Política de 30 días</span></p>
+                  <p>Vendido y gestionado por <span>PC ASSEMBLY</span></p>
                 </div>
               </div>
             </div>

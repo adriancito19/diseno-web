@@ -8,18 +8,18 @@ export const getProductos = async () => {
 
   if (error) {
     console.error('Error cargando productos:', error);
-    return [];
+    throw new Error(error.message || 'No se pudo cargar el catálogo.');
   }
 
-  return data.map((row) => ({
+  return (data ?? []).map((row) => ({
     id: row.id_producto,
-    name: row.nombre,
+    name: row.nombre ?? 'Producto sin nombre',
     category: row.categorias?.slug ?? 'otros',
-    description: row.descripcion,
+    description: row.descripcion ?? '',
     price: Number(row.precio),
-    stock: row.stock,
-    specs: row.specs ?? [],
-    tags: row.tags ?? [],
-    image: row.imagen_url,
+    stock: Number(row.stock ?? 0),
+    specs: Array.isArray(row.specs) ? row.specs : [],
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    image: row.imagen_url ?? '',
   }));
 };

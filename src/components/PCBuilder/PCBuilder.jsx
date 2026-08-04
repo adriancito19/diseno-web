@@ -1,4 +1,3 @@
-import React from 'react';
 import './PCBuilder.css';
 import { BUILDER_OPTIONS } from '../../constants/products';
 import { ShoppingCart, ShieldCheck, Cpu, HardDrive, Layout, Monitor as GpuIcon, Disc } from 'lucide-react';

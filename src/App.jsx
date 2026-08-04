@@ -1,13 +1,13 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import './App.css';
 import { supabase } from './services/supabaseClient';
 import { getProductos } from './services/productosService';
 import { crearPedido } from './services/pedidosService';
+import { useLocalStorage } from './hooks/useLocalStorage';
 
-// Constants
 import { BUILDER_OPTIONS } from './constants/products';
 
-// Components
 import Navbar from './components/Navbar/Navbar';
 import Hero from './components/Hero/Hero';
 import Catalog from './components/Catalog/Catalog';
@@ -18,49 +18,125 @@ import Advantages from './components/Advantages/Advantages';
 import CartModal from './components/Modals/CartModal';
 import LoginModal from './components/Modals/LoginModal';
 import Contact from './components/Contact/Contact';
+import ResetPassword from './components/Auth/ResetPassword';
+
+const VIEW_PATHS = {
+  home: '/',
+  catalog: '/catalogo',
+  builder: '/pc-builder',
+  contact: '/contacto',
+  checkout: '/checkout',
+};
+
+const DEFAULT_BUILDER_CONFIG = {
+  cpu: BUILDER_OPTIONS.cpu[0],
+  gpu: BUILDER_OPTIONS.gpu[2],
+  ram: BUILDER_OPTIONS.ram[1],
+  ssd: BUILDER_OPTIONS.ssd[0],
+  gabinete: BUILDER_OPTIONS.gabinete[0],
+};
+
+const getActiveView = (pathname) => {
+  if (pathname.startsWith('/catalogo')) return 'catalog';
+  if (pathname === '/pc-builder') return 'builder';
+  if (pathname === '/contacto') return 'contact';
+  if (pathname === '/checkout') return 'checkout';
+  return 'home';
+};
+
+const getGoogleAuthErrorMessage = (error) => {
+  const originalMessage = String(error?.message ?? error ?? '').trim();
+
+  if (/cancel|access_denied|closed|denied|rechaz/i.test(originalMessage)) {
+    return 'El inicio de sesión con Google fue cancelado. Puedes intentarlo nuevamente.';
+  }
+
+  if (/provider.*not enabled|unsupported provider|google.*disabled/i.test(originalMessage)) {
+    return 'El acceso con Google todavía no está habilitado. Inténtalo más tarde o usa tu correo y contraseña.';
+  }
+
+  return originalMessage
+    ? `No se pudo iniciar sesión con Google: ${originalMessage}`
+    : 'No se pudo completar el inicio de sesión con Google. Inténtalo nuevamente.';
+};
 
 function App() {
-  const [activeView, setActiveView] = useState('home');
-  const [modalProduct, setModalProduct] = useState(null);
-
-  const viewProductDetail = (product) => {
-    setModalProduct(product);
-    setActiveView('product-detail');
-    window.scrollTo(0, 0);
-  };
-
-  const closeProductDetail = () => {
-    setActiveView('catalog');
-    setModalProduct(null);
-    window.scrollTo(0, 0);
-  };
+  const navigate = useNavigate();
+  const location = useLocation();
+  const productMatch = useMatch('/catalogo/:productId');
+  const activeView = getActiveView(location.pathname);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [cart, setCart] = useState([]);
+  const [cart, setCart] = useLocalStorage('pc-assembly-cart', []);
+  const [builderConfig, setBuilderConfig] = useLocalStorage(
+    'pc-assembly-builder',
+    DEFAULT_BUILDER_CONFIG,
+  );
+  const cartItems = Array.isArray(cart) ? cart : [];
+
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [user, setUser] = useState(null);
+  const [cartMessage, setCartMessage] = useState({ type: '', message: '' });
+  const [isCheckoutProcessing, setIsCheckoutProcessing] = useState(false);
 
-  // Login/registro form state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginNombre, setLoginNombre] = useState('');
-  const [authError, setAuthError] = useState('');
+  const [authMessage, setAuthMessage] = useState({ type: '', message: '' });
+  const [isAuthProcessing, setIsAuthProcessing] = useState(false);
+  const [isGoogleProcessing, setIsGoogleProcessing] = useState(false);
+  const authLockRef = useRef(false);
+  const googleAuthLockRef = useRef(false);
+  const isGoogleAuthPendingRef = useRef(location.pathname === '/auth/callback');
+  const checkoutLockRef = useRef(false);
 
-  // Productos desde Supabase
   const [dbProducts, setDbProducts] = useState([]);
-  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsStatus, setProductsStatus] = useState('loading');
+  const [productsError, setProductsError] = useState('');
 
-  const [builderConfig, setBuilderConfig] = useState({
-    cpu: BUILDER_OPTIONS.cpu[0],
-    gpu: BUILDER_OPTIONS.gpu[2],
-    ram: BUILDER_OPTIONS.ram[1],
-    ssd: BUILDER_OPTIONS.ssd[0],
-    gabinete: BUILDER_OPTIONS.gabinete[0]
-  });
+  const setActiveView = useCallback((view) => {
+    navigate(VIEW_PATHS[view] ?? '/');
+    window.scrollTo(0, 0);
+  }, [navigate]);
 
-  // Mantiene la sesión sincronizada con Supabase Auth
+  const loadProducts = useCallback(async () => {
+    setProductsStatus('loading');
+    setProductsError('');
+
+    try {
+      const data = await getProductos();
+      setDbProducts(data);
+      setProductsStatus('success');
+    } catch (error) {
+      setDbProducts([]);
+      setProductsStatus('error');
+      setProductsError(error.message || 'No se pudo cargar el catálogo.');
+    }
+  }, []);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    getProductos()
+      .then((data) => {
+        if (isCancelled) return;
+        setDbProducts(data);
+        setProductsStatus('success');
+      })
+      .catch((error) => {
+        if (isCancelled) return;
+        setDbProducts([]);
+        setProductsStatus('error');
+        setProductsError(error.message || 'No se pudo cargar el catálogo.');
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null);
@@ -68,134 +144,402 @@ function App() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
+
+      if (session && isGoogleAuthPendingRef.current) {
+        setIsLoginOpen(false);
+        setIsGoogleProcessing(false);
+        setAuthMessage({ type: '', message: '' });
+      }
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
-  // Carga los productos reales desde la base de datos
   useEffect(() => {
-    getProductos().then((data) => {
-      setDbProducts(data);
-      setProductsLoading(false);
+    if (location.pathname !== '/auth/callback') return undefined;
+
+    let isCancelled = false;
+
+    const completeGoogleSignIn = async () => {
+      const searchParams = new URLSearchParams(location.search);
+      const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+      const oauthError = searchParams.get('error_description')
+        || hashParams.get('error_description')
+        || searchParams.get('error')
+        || hashParams.get('error');
+      const storedReturnPath = sessionStorage.getItem('google-oauth-return-path');
+      const returnPath = storedReturnPath?.startsWith('/') && !storedReturnPath.startsWith('//')
+        ? storedReturnPath
+        : '/';
+
+      sessionStorage.removeItem('google-oauth-return-path');
+
+      if (oauthError) {
+        if (isCancelled) return;
+        setAuthMessage({ type: 'error', message: getGoogleAuthErrorMessage(oauthError) });
+        setIsLoginOpen(true);
+        setIsGoogleProcessing(false);
+        googleAuthLockRef.current = false;
+        isGoogleAuthPendingRef.current = false;
+        navigate(returnPath, { replace: true });
+        return;
+      }
+
+      const { data: { session }, error } = await supabase.auth.getSession();
+      if (isCancelled) return;
+
+      setIsGoogleProcessing(false);
+      googleAuthLockRef.current = false;
+      isGoogleAuthPendingRef.current = false;
+
+      if (error || !session) {
+        setAuthMessage({
+          type: 'error',
+          message: getGoogleAuthErrorMessage(error),
+        });
+        setIsLoginOpen(true);
+      } else {
+        setUser(session.user);
+        setIsLoginOpen(false);
+        setAuthMessage({ type: '', message: '' });
+      }
+
+      navigate(returnPath, { replace: true });
+    };
+
+    completeGoogleSignIn();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [location.hash, location.pathname, location.search, navigate]);
+
+  useEffect(() => {
+    if (productsStatus !== 'success') return;
+
+    setCart((previousCart) => {
+      const currentCart = Array.isArray(previousCart) ? previousCart : [];
+      return currentCart.flatMap((item) => {
+        if (item.isCustom) return [item];
+
+        const currentProduct = dbProducts.find((product) => product.id === item.id);
+        if (!currentProduct || currentProduct.stock <= 0) return [];
+
+        return [{
+          ...item,
+          ...currentProduct,
+          quantity: Math.min(Math.max(1, Number(item.quantity) || 1), currentProduct.stock),
+        }];
+      });
     });
-  }, []);
+  }, [dbProducts, productsStatus, setCart]);
 
   const products = useMemo(() => {
     let filtered = dbProducts;
+
     if (selectedCategory !== 'all') {
       filtered = filtered.filter((product) => product.category === selectedCategory);
     }
-    if (searchQuery.trim() !== '') {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter((product) =>
-        product.name.toLowerCase().includes(query) ||
-        product.description.toLowerCase().includes(query) ||
-        product.specs.some((spec) => spec.toLowerCase().includes(query))
-      );
+
+    const query = searchQuery.trim().toLocaleLowerCase('es');
+    if (query) {
+      filtered = filtered.filter((product) => {
+        const name = String(product.name ?? '').toLocaleLowerCase('es');
+        const description = String(product.description ?? '').toLocaleLowerCase('es');
+        const specs = Array.isArray(product.specs) ? product.specs : [];
+
+        return name.includes(query)
+          || description.includes(query)
+          || specs.some((spec) => String(spec ?? '').toLocaleLowerCase('es').includes(query));
+      });
     }
+
     return filtered;
   }, [dbProducts, searchQuery, selectedCategory]);
 
+  const modalProduct = useMemo(() => {
+    const productId = Number(productMatch?.params.productId);
+    return dbProducts.find((product) => product.id === productId) ?? null;
+  }, [dbProducts, productMatch?.params.productId]);
+
+  const viewProductDetail = (product) => {
+    navigate(`/catalogo/${product.id}`);
+    window.scrollTo(0, 0);
+  };
+
+  const closeProductDetail = () => {
+    navigate('/catalogo');
+    window.scrollTo(0, 0);
+  };
+
+  const setCartOpen = (open) => {
+    setIsCartOpen(open);
+    setCartMessage({ type: '', message: '' });
+
+    if (open) {
+      navigate('/checkout');
+    } else if (location.pathname === '/checkout') {
+      navigate('/catalogo');
+    }
+  };
+
   const addToCart = (product) => {
-    setCart((prevCart) => {
-      const existing = prevCart.find(item => item.id === product.id && !item.isCustom);
+    if (product.stock <= 0) {
+      setCartMessage({ type: 'error', message: `${product.name} está agotado.` });
+      setCartOpen(true);
+      return;
+    }
+
+    setCart((previousCart) => {
+      const currentCart = Array.isArray(previousCart) ? previousCart : [];
+      const existing = currentCart.find((item) => item.id === product.id && !item.isCustom);
+
       if (existing) {
-        return prevCart.map(item => 
-          (item.id === product.id && !item.isCustom) ? { ...item, quantity: item.quantity + 1 } : item
-        );
+        if (existing.quantity >= product.stock) {
+          setCartMessage({
+            type: 'error',
+            message: `Solo hay ${product.stock} unidad(es) disponibles de ${product.name}.`,
+          });
+          return currentCart;
+        }
+
+        return currentCart.map((item) => (
+          item.id === product.id && !item.isCustom
+            ? { ...item, ...product, quantity: item.quantity + 1 }
+            : item
+        ));
       }
-      return [...prevCart, { ...product, quantity: 1 }];
+
+      return [...currentCart, { ...product, quantity: 1 }];
     });
-    setIsCartOpen(true);
+
+    setCartOpen(true);
   };
 
   const removeFromCart = (itemId) => {
-    setCart((prevCart) => prevCart.filter(item => item.id !== itemId));
+    setCart((previousCart) => (
+      Array.isArray(previousCart)
+        ? previousCart.filter((item) => item.id !== itemId)
+        : []
+    ));
+    setCartMessage({ type: '', message: '' });
   };
 
-  const updateCartQuantity = (itemId, newQty) => {
-    if (newQty <= 0) {
+  const updateCartQuantity = (itemId, newQuantity) => {
+    if (newQuantity <= 0) {
       removeFromCart(itemId);
       return;
     }
-    setCart((prevCart) => prevCart.map(item => 
-      item.id === itemId ? { ...item, quantity: newQty } : item
-    ));
+
+    setCart((previousCart) => {
+      const currentCart = Array.isArray(previousCart) ? previousCart : [];
+      return currentCart.map((item) => {
+        if (item.id !== itemId) return item;
+
+        if (!item.isCustom && newQuantity > item.stock) {
+          setCartMessage({
+            type: 'error',
+            message: `Solo hay ${item.stock} unidad(es) disponibles de ${item.name}.`,
+          });
+          return { ...item, quantity: item.stock };
+        }
+
+        return { ...item, quantity: newQuantity };
+      });
+    });
   };
 
-  const getCartTotal = () => {
-    return cart.reduce((total, item) => total + (item.price * item.quantity), 0);
-  };
+  const getCartTotal = () => cartItems.reduce(
+    (total, item) => total + (Number(item.price) * Number(item.quantity)),
+    0,
+  );
 
-  const getCartCount = () => {
-    return cart.reduce((count, item) => count + item.quantity, 0);
-  };
+  const getCartCount = () => cartItems.reduce(
+    (count, item) => count + Number(item.quantity),
+    0,
+  );
 
   const addCustomPcToCart = () => {
-    const totalPrice = builderConfig.cpu.price + 
-                        builderConfig.gpu.price + 
-                        builderConfig.ram.price + 
-                        builderConfig.ssd.price + 
-                        builderConfig.gabinete.price;
+    const totalPrice = builderConfig.cpu.price
+      + builderConfig.gpu.price
+      + builderConfig.ram.price
+      + builderConfig.ssd.price
+      + builderConfig.gabinete.price;
 
     const customPcProduct = {
-      id: Date.now(),
+      id: `custom-${crypto.randomUUID()}`,
       name: `Nova Custom PC (${builderConfig.gabinete.id === 'ice' ? 'Ice White' : 'Midnight Black'})`,
       price: totalPrice,
       isCustom: true,
+      configPc: {
+        cpu: builderConfig.cpu.id,
+        gpu: builderConfig.gpu.id,
+        ram: builderConfig.ram.id,
+        ssd: builderConfig.ssd.id,
+        gabinete: builderConfig.gabinete.id,
+      },
       specs: [
         builderConfig.cpu.name,
         builderConfig.gpu.name,
         builderConfig.ram.name,
         builderConfig.ssd.name,
-        builderConfig.gabinete.name
+        builderConfig.gabinete.name,
       ],
-      image: builderConfig.gabinete.id === 'ice' ? '/images/pc_2_1779304486929.png' : '/images/pc_1_1779304111464.png',
-      quantity: 1
+      image: builderConfig.gabinete.id === 'ice'
+        ? '/images/pc_2_1779304486929.png'
+        : '/images/pc_1_1779304111464.png',
+      quantity: 1,
     };
 
-    setCart((prevCart) => [...prevCart, customPcProduct]);
-    setIsCartOpen(true);
+    setCart((previousCart) => [
+      ...(Array.isArray(previousCart) ? previousCart : []),
+      customPcProduct,
+    ]);
+    setCartOpen(true);
   };
 
-  // Login real con Supabase Auth
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setAuthError('');
-    const { error } = await supabase.auth.signInWithPassword({
-      email: loginEmail,
-      password: loginPassword,
-    });
-    if (error) {
-      setAuthError(error.message);
-      return;
-    }
-    setIsLoginOpen(false);
-    setLoginEmail('');
-    setLoginPassword('');
-  };
+  const handleLogin = async (event) => {
+    event.preventDefault();
+    if (authLockRef.current) return;
 
-  // Registro real con Supabase Auth
-  const handleRegister = async (e) => {
-    e.preventDefault();
-    setAuthError('');
-    const { error } = await supabase.auth.signUp({
-      email: loginEmail,
-      password: loginPassword,
-      options: {
-        data: { nombre: loginNombre }
+    authLockRef.current = true;
+    setIsAuthProcessing(true);
+    setAuthMessage({ type: '', message: '' });
+
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: loginEmail.trim(),
+        password: loginPassword,
+      });
+
+      if (error) {
+        setAuthMessage({ type: 'error', message: error.message });
+        return;
       }
-    });
-    if (error) {
-      setAuthError(error.message);
-      return;
+
+      setIsLoginOpen(false);
+      setLoginEmail('');
+      setLoginPassword('');
+      setAuthMessage({ type: '', message: '' });
+
+      if (location.pathname === '/checkout') {
+        setIsCartOpen(true);
+      }
+    } catch (error) {
+      setAuthMessage({ type: 'error', message: error.message || 'No se pudo iniciar sesión.' });
+    } finally {
+      authLockRef.current = false;
+      setIsAuthProcessing(false);
     }
-    setIsLoginOpen(false);
-    setLoginEmail('');
-    setLoginPassword('');
-    setLoginNombre('');
-    setAuthError('¡Cuenta creada! Revisa tu correo para confirmarla antes de iniciar sesión.');
+  };
+
+  const handleRegister = async (event) => {
+    event.preventDefault();
+    if (authLockRef.current) return;
+
+    authLockRef.current = true;
+    setIsAuthProcessing(true);
+    setAuthMessage({ type: '', message: '' });
+
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: loginEmail.trim(),
+        password: loginPassword,
+        options: {
+          data: { nombre: loginNombre.trim() },
+        },
+      });
+
+      if (error) {
+        setAuthMessage({ type: 'error', message: error.message });
+        return;
+      }
+
+      setLoginPassword('');
+      setLoginNombre('');
+      setAuthMessage({
+        type: 'success',
+        message: data.session
+          ? 'Cuenta creada correctamente. Tu sesión ya está activa.'
+          : 'Cuenta creada. Revisa tu correo para confirmar el acceso.',
+      });
+    } catch (error) {
+      setAuthMessage({ type: 'error', message: error.message || 'No se pudo crear la cuenta.' });
+    } finally {
+      authLockRef.current = false;
+      setIsAuthProcessing(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (googleAuthLockRef.current || authLockRef.current) return;
+
+    googleAuthLockRef.current = true;
+    isGoogleAuthPendingRef.current = true;
+    setIsGoogleProcessing(true);
+    setAuthMessage({ type: '', message: '' });
+
+    const currentPath = `${location.pathname}${location.search}`;
+    sessionStorage.setItem('google-oauth-return-path', currentPath);
+
+    try {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+
+      if (error) {
+        setAuthMessage({ type: 'error', message: getGoogleAuthErrorMessage(error) });
+        setIsGoogleProcessing(false);
+        googleAuthLockRef.current = false;
+        isGoogleAuthPendingRef.current = false;
+        sessionStorage.removeItem('google-oauth-return-path');
+        return;
+      }
+
+      if (!data?.url) {
+        setAuthMessage({
+          type: 'error',
+          message: 'Supabase no devolvió una dirección válida para iniciar sesión con Google.',
+        });
+        setIsGoogleProcessing(false);
+        googleAuthLockRef.current = false;
+        isGoogleAuthPendingRef.current = false;
+        sessionStorage.removeItem('google-oauth-return-path');
+      }
+    } catch (error) {
+      setAuthMessage({ type: 'error', message: getGoogleAuthErrorMessage(error) });
+      setIsGoogleProcessing(false);
+      googleAuthLockRef.current = false;
+      isGoogleAuthPendingRef.current = false;
+      sessionStorage.removeItem('google-oauth-return-path');
+    }
+  };
+
+  const handlePasswordReset = async (event) => {
+    event.preventDefault();
+    if (authLockRef.current) return;
+
+    authLockRef.current = true;
+    setIsAuthProcessing(true);
+    setAuthMessage({ type: '', message: '' });
+
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(loginEmail.trim(), {
+        redirectTo: `${window.location.origin}/actualizar-contrasena`,
+      });
+
+      setAuthMessage(error
+        ? { type: 'error', message: error.message }
+        : { type: 'success', message: 'Te enviamos un enlace para restablecer tu contraseña.' });
+    } catch (error) {
+      setAuthMessage({ type: 'error', message: error.message || 'No se pudo enviar el enlace.' });
+    } finally {
+      authLockRef.current = false;
+      setIsAuthProcessing(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -203,132 +547,173 @@ function App() {
   };
 
   const handleCheckout = async () => {
-  if (!user) {
-    setIsCartOpen(false);
-    setIsLoginOpen(true);
-    return;
-  }
+    if (checkoutLockRef.current || cartItems.length === 0) return;
 
-  const total = getCartTotal();
-  const { error } = await crearPedido(user.id, cart, total);
+    if (!user) {
+      setIsCartOpen(false);
+      setAuthMessage({ type: '', message: '' });
+      setIsLoginOpen(true);
+      return;
+    }
 
-  if (error) {
-    alert('Hubo un problema al procesar tu pedido: ' + error.message);
-    return;
-  }
+    checkoutLockRef.current = true;
+    setIsCheckoutProcessing(true);
+    setCartMessage({ type: '', message: '' });
 
-  alert('¡Compra Procesada! Tu pedido fue registrado.');
-  setCart([]);
-  setIsCartOpen(false);
-};
+    try {
+      const { data, error } = await crearPedido(cartItems);
+
+      if (error) {
+        setCartMessage({
+          type: 'error',
+          message: error.message || 'No se pudo procesar el pedido.',
+        });
+        return;
+      }
+
+      setCart([]);
+      setCartMessage({
+        type: 'success',
+        message: `Pedido #${data?.id_pedido ?? ''} registrado correctamente.`,
+      });
+    } catch (error) {
+      setCartMessage({ type: 'error', message: error.message || 'No se pudo procesar el pedido.' });
+    } finally {
+      checkoutLockRef.current = false;
+      setIsCheckoutProcessing(false);
+    }
+  };
+
+  const catalogProps = {
+    products,
+    selectedCategory,
+    setSelectedCategory,
+    searchQuery,
+    setSearchQuery,
+    onProductClick: viewProductDetail,
+    onAddToCart: addToCart,
+    status: productsStatus,
+    errorMessage: productsError,
+    onRetry: loadProducts,
+  };
 
   return (
     <div className="app-container">
-      <Navbar 
+      <Navbar
         activeView={activeView}
         setActiveView={setActiveView}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         setSelectedCategory={setSelectedCategory}
+        resultCount={products.length}
         user={user}
         handleLogout={handleLogout}
-        setIsLoginOpen={setIsLoginOpen}
-        setIsCartOpen={setIsCartOpen}
+        setIsLoginOpen={(open) => {
+          setAuthMessage({ type: '', message: '' });
+          setIsLoginOpen(open);
+        }}
+        setIsCartOpen={setCartOpen}
         cartCount={getCartCount()}
       />
 
       <main className="main-content-flow">
-        {activeView === 'home' && (
-          <>
-            <Hero 
-              setActiveView={setActiveView}
-              setSelectedCategory={setSelectedCategory}
-              setSearchQuery={setSearchQuery}
-            />
-            <Advantages />
-            {productsLoading ? (
-              <p style={{ textAlign: 'center', padding: '40px' }}>Cargando productos...</p>
-            ) : (
-              <Catalog 
-                products={products.slice(0, 3)} 
-                selectedCategory={selectedCategory}
-                setSelectedCategory={setSelectedCategory}
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
-                onProductClick={viewProductDetail}
-                onAddToCart={addToCart}
+        <Routes>
+          <Route
+            path="/"
+            element={(
+              <>
+                <Hero
+                  setActiveView={setActiveView}
+                  setSelectedCategory={setSelectedCategory}
+                  setSearchQuery={setSearchQuery}
+                  onProductDetail={(productId) => navigate(`/catalogo/${productId}`)}
+                />
+                <Advantages />
+                <Catalog {...catalogProps} products={products.slice(0, 3)} />
+              </>
+            )}
+          />
+          <Route path="/catalogo" element={<Catalog {...catalogProps} />} />
+          <Route
+            path="/catalogo/:productId"
+            element={productsStatus === 'success' && !modalProduct
+              ? <Navigate to="/catalogo" replace />
+              : (
+                <ProductDetail
+                  modalProduct={modalProduct}
+                  closeProductDetail={closeProductDetail}
+                  addToCart={addToCart}
+                  viewProductDetail={viewProductDetail}
+                  products={dbProducts}
+                  status={productsStatus}
+                  errorMessage={productsError}
+                  onRetry={loadProducts}
+                />
+              )}
+          />
+          <Route
+            path="/pc-builder"
+            element={(
+              <PCBuilder
+                builderConfig={builderConfig}
+                setBuilderConfig={setBuilderConfig}
+                addCustomPcToCart={addCustomPcToCart}
               />
             )}
-          </>
-        )}
-
-        {activeView === 'catalog' && (
-          productsLoading ? (
-            <p style={{ textAlign: 'center', padding: '40px' }}>Cargando productos...</p>
-          ) : (
-            <Catalog 
-              products={products}
-              selectedCategory={selectedCategory}
-              setSelectedCategory={setSelectedCategory}
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              onProductClick={viewProductDetail}
-              onAddToCart={addToCart}
-            />
-          )
-        )}
-
-        {activeView === 'product-detail' && (
-          <ProductDetail 
-            modalProduct={modalProduct}
-            closeProductDetail={closeProductDetail}
-            addToCart={addToCart}
-            viewProductDetail={viewProductDetail}
-            products={dbProducts}
           />
-        )}
-
-        {activeView === 'builder' && (
-          <PCBuilder 
-            builderConfig={builderConfig}
-            setBuilderConfig={setBuilderConfig}
-            addCustomPcToCart={addCustomPcToCart}
+          <Route path="/contacto" element={<Contact setActiveView={setActiveView} />} />
+          <Route path="/checkout" element={<Catalog {...catalogProps} />} />
+          <Route
+            path="/actualizar-contrasena"
+            element={<ResetPassword onComplete={() => navigate('/')} />}
           />
-        )}
-
-        {activeView === 'contact' && (
-          <Contact setActiveView={setActiveView} />
-        )}
+          <Route
+            path="/auth/callback"
+            element={<p role="status">Completando inicio de sesión con Google...</p>}
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
 
-      <Footer 
+      <Footer
         setActiveView={setActiveView}
         setSelectedCategory={setSelectedCategory}
       />
 
-      <CartModal 
-        isCartOpen={isCartOpen}
-        setIsCartOpen={setIsCartOpen}
-        cart={cart}
+      <CartModal
+        isCartOpen={isCartOpen || (location.pathname === '/checkout' && !isLoginOpen)}
+        setIsCartOpen={setCartOpen}
+        cart={cartItems}
         updateCartQuantity={updateCartQuantity}
         removeFromCart={removeFromCart}
         getCartTotal={getCartTotal}
         getCartCount={getCartCount}
         onCheckout={handleCheckout}
+        onExploreCatalog={() => {
+          setIsCartOpen(false);
+          navigate('/catalogo');
+        }}
+        isProcessing={isCheckoutProcessing}
+        message={cartMessage}
       />
 
-      <LoginModal 
+      <LoginModal
         isLoginOpen={isLoginOpen}
         setIsLoginOpen={setIsLoginOpen}
         handleLogin={handleLogin}
         handleRegister={handleRegister}
+        handleGoogleSignIn={handleGoogleSignIn}
+        handlePasswordReset={handlePasswordReset}
         loginEmail={loginEmail}
         setLoginEmail={setLoginEmail}
         loginPassword={loginPassword}
         setLoginPassword={setLoginPassword}
         loginNombre={loginNombre}
         setLoginNombre={setLoginNombre}
-        authError={authError}
+        authMessage={authMessage}
+        setAuthMessage={setAuthMessage}
+        isProcessing={isAuthProcessing}
+        isGoogleProcessing={isGoogleProcessing}
       />
     </div>
   );

@@ -1,4 +1,3 @@
-import React from 'react';
 import './Advantages.css';
 import { Wrench, ShieldCheck, Headphones } from 'lucide-react';
 

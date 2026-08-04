@@ -1,4 +1,3 @@
-import React from 'react';
 import './Navbar.css';
 import { Search, User, ShoppingCart } from 'lucide-react';
 import logo from '../../assets/logo.jpeg';
@@ -9,6 +8,7 @@ const Navbar = ({
   searchQuery, 
   setSearchQuery, 
   setSelectedCategory, 
+  resultCount,
   user, 
   handleLogout,
   setIsLoginOpen, 
@@ -37,7 +37,7 @@ const Navbar = ({
                 }
               }}
             />
-            <span className="search-count-badge">100+</span>
+            <span className="search-count-badge">{resultCount}</span>
             <button 
               className="search-btn"
               onClick={() => {
@@ -52,7 +52,7 @@ const Navbar = ({
             {user ? (
               <div className="user-profile-menu">
                 <div className="avatar"><User size={20} /></div>
-                <span className="user-email">{user.email.split('@')[0]}</span>
+                <span className="user-email">{user.email?.split('@')[0] ?? 'Usuario'}</span>
                 <button className="btn-logout" onClick={handleLogout}>Salir</button>
               </div>
             ) : (

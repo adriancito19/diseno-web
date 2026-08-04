@@ -1,4 +1,3 @@
-import React from 'react';
 import './Catalog.css';
 import { ShoppingCart } from 'lucide-react';
 
@@ -14,7 +13,7 @@ const ProductCard = ({ product, onProductClick, onAddToCart }) => {
       <div className="product-card-details">
         <span className="product-card-cat-label">{product.category.toUpperCase()}</span>
         <h3 className="product-card-title">{product.name}</h3>
-        <p className="product-card-desc">{product.description}</p>
+        {product.description && <p className="product-card-desc">{product.description}</p>}
         
         <div className="product-card-specs-box">
           <ul>
@@ -29,9 +28,13 @@ const ProductCard = ({ product, onProductClick, onAddToCart }) => {
             <span className="price-label">Precio</span>
             <span className="price-value">${product.price.toLocaleString()}</span>
           </div>
-          <button className="btn-add-to-cart" onClick={(e) => { e.stopPropagation(); onAddToCart(product); }}>
+          <button
+            className="btn-add-to-cart"
+            disabled={product.stock <= 0}
+            onClick={(e) => { e.stopPropagation(); onAddToCart(product); }}
+          >
             <ShoppingCart size={16} />
-            Añadir al Carrito
+            {product.stock > 0 ? 'Añadir al Carrito' : 'Agotado'}
           </button>
         </div>
       </div>

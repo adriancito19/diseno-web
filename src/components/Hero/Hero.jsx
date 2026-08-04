@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import './Hero.css';
 import { HERO_SLIDES } from '../../constants/hero';
 import { Rocket, Sparkles, Cpu, Monitor, ChevronLeft, ChevronRight } from 'lucide-react';
 
-const Hero = ({ setActiveView, setSelectedCategory, setSearchQuery }) => {
+const Hero = ({ setActiveView, setSelectedCategory, setSearchQuery, onProductDetail }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
 
   const nextSlide = () => {
@@ -90,7 +90,10 @@ const Hero = ({ setActiveView, setSelectedCategory, setSearchQuery }) => {
                         <button className="btn-primary-solid" onClick={() => { setActiveView(slide.ctaLink); setSelectedCategory(slide.categoryFilter); }}>
                           Explorar Ahora
                         </button>
-                        <button className="btn-outline-glass">
+                        <button
+                          className="btn-outline-glass"
+                          onClick={() => onProductDetail(slide.productId)}
+                        >
                           Ver Detalles
                         </button>
                       </>

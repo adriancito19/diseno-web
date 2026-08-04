@@ -1,4 +1,3 @@
-import React from 'react';
 import './Catalog.css';
 import ProductCard from './ProductCard';
 import { Search, X } from 'lucide-react';
@@ -10,8 +9,13 @@ const Catalog = ({
   searchQuery, 
   setSearchQuery, 
   onProductClick, 
-  onAddToCart 
+  onAddToCart,
+  status,
+  errorMessage,
+  onRetry,
 }) => {
+  const hasActiveFilters = selectedCategory !== 'all' || searchQuery.trim() !== '';
+
   return (
     <section className="catalog-section section-padding-large">
       <div className="container">
@@ -101,7 +105,25 @@ const Catalog = ({
         </div>
 
         {/* Catalog Products Grid */}
-        {products.length > 0 ? (
+        {status === 'loading' && (
+          <div className="no-products-found" role="status">
+            <h3>Cargando productos...</h3>
+            <p>Estamos consultando el catálogo disponible.</p>
+          </div>
+        )}
+
+        {status === 'error' && (
+          <div className="no-products-found" role="alert">
+            <span className="no-products-icon"><Search size={48} /></span>
+            <h3>No pudimos cargar el catálogo</h3>
+            <p>{errorMessage}</p>
+            <button className="btn-outline-glass" onClick={onRetry}>
+              Reintentar
+            </button>
+          </div>
+        )}
+
+        {status === 'success' && products.length > 0 && (
           <div className="products-grid-modern">
             {products.map((product) => (
               <ProductCard 
@@ -112,17 +134,25 @@ const Catalog = ({
               />
             ))}
           </div>
-        ) : (
+        )}
+
+        {status === 'success' && products.length === 0 && (
           <div className="no-products-found">
             <span className="no-products-icon"><Search size={48} /></span>
-            <h3>No se encontraron productos</h3>
-            <p>Intenta ajustar tus criterios de búsqueda o de categoría.</p>
-            <button 
-              className="btn-outline-glass"
-              onClick={() => { setSearchQuery(''); setSelectedCategory('all'); }}
-            >
-              Restablecer Filtros
-            </button>
+            <h3>{hasActiveFilters ? 'No se encontraron productos' : 'El catálogo está vacío'}</h3>
+            <p>
+              {hasActiveFilters
+                ? 'Intenta ajustar tus criterios de búsqueda o de categoría.'
+                : 'Todavía no hay productos publicados.'}
+            </p>
+            {hasActiveFilters && (
+              <button
+                className="btn-outline-glass"
+                onClick={() => { setSearchQuery(''); setSelectedCategory('all'); }}
+              >
+                Restablecer Filtros
+              </button>
+            )}
           </div>
         )}
       </div>

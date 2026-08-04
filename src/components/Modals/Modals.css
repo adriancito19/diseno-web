@@ -258,6 +258,75 @@
   gap: 20px;
 }
 
+.btn-google-auth {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 16px;
+  background: #fff;
+  color: #3c4043;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.btn-google-auth:hover:not(:disabled) {
+  background: #f8faff;
+  border-color: #c7d2e8;
+  box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3);
+}
+
+.btn-google-auth:focus-visible {
+  outline: 2px solid #4285f4;
+  outline-offset: 2px;
+}
+
+.btn-google-auth:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.google-icon,
+.google-loading-spinner {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+
+.google-loading-spinner {
+  border: 2px solid #d2e3fc;
+  border-top-color: #4285f4;
+  border-radius: 50%;
+  animation: googleSpinner 0.8s linear infinite;
+}
+
+@keyframes googleSpinner {
+  to { transform: rotate(360deg); }
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--border-glass);
+}
+
 .form-group-modern {
   display: flex;
   flex-direction: column;
@@ -292,6 +361,28 @@
   font-size: 0.85rem;
 }
 
+.login-options-row > span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.auth-message {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.auth-message.error {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.auth-message.success {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.12);
+}
+
 .checkbox-container {
   display: flex;
   align-items: center;
@@ -324,6 +415,32 @@
 .btn-login-submit:hover {
   background: var(--accent-primary-hover);
   box-shadow: var(--shadow-glow-primary);
+}
+
+.btn-login-submit:disabled,
+.btn-checkout:disabled,
+.quantity-adjuster button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.cart-status-message {
+  margin: 12px 20px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.cart-status-message.error {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.cart-status-message.success {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
 }
 
 .login-footer {
