@@ -1,0 +1,1 @@
+import { supabase } from './supabaseClient'; export const iniciarPagoStripe = async (idPedido) => { const { data, error } = await supabase.functions.invoke('crear-stripe-checkout', { body: { id_pedido: idPedido }, }); if (error) return { error }; if (data?.error) return { error: new Error(data.error) }; return { url: data.url }; };

@@ -4,6 +4,7 @@ import './App.css';
 import { supabase } from './services/supabaseClient';
 import { getProductos } from './services/productosService';
 import { crearPedido } from './services/pedidosService';
+import { iniciarPagoStripe } from './services/pagosService';
 import { useLocalStorage } from './hooks/useLocalStorage';
 
 import { BUILDER_OPTIONS } from './constants/products';
@@ -18,6 +19,7 @@ import Advantages from './components/Advantages/Advantages';
 import CartModal from './components/Modals/CartModal';
 import LoginModal from './components/Modals/LoginModal';
 import Contact from './components/Contact/Contact';
+import PedidoConfirmado from './pages/PedidoConfirmado';
 import ResetPassword from './components/Auth/ResetPassword';
 
 const VIEW_PATHS = {
@@ -547,42 +549,43 @@ function App() {
   };
 
   const handleCheckout = async () => {
-    if (checkoutLockRef.current || cartItems.length === 0) return;
+  if (checkoutLockRef.current || cartItems.length === 0) return;
 
-    if (!user) {
-      setIsCartOpen(false);
-      setAuthMessage({ type: '', message: '' });
-      setIsLoginOpen(true);
+  if (!user) {
+    setIsCartOpen(false);
+    setAuthMessage({ type: '', message: '' });
+    setIsLoginOpen(true);
+    return;
+  }
+
+  checkoutLockRef.current = true;
+  setIsCheckoutProcessing(true);
+  setCartMessage({ type: '', message: '' });
+
+  try {
+    const { data, error } = await crearPedido(cartItems);
+
+    if (error) {
+      setCartMessage({ type: 'error', message: error.message || 'No se pudo procesar el pedido.' });
       return;
     }
 
-    checkoutLockRef.current = true;
-    setIsCheckoutProcessing(true);
-    setCartMessage({ type: '', message: '' });
+    const { url, error: pagoError } = await iniciarPagoStripe(data.id_pedido);
 
-    try {
-      const { data, error } = await crearPedido(cartItems);
-
-      if (error) {
-        setCartMessage({
-          type: 'error',
-          message: error.message || 'No se pudo procesar el pedido.',
-        });
-        return;
-      }
-
-      setCart([]);
-      setCartMessage({
-        type: 'success',
-        message: `Pedido #${data?.id_pedido ?? ''} registrado correctamente.`,
-      });
-    } catch (error) {
-      setCartMessage({ type: 'error', message: error.message || 'No se pudo procesar el pedido.' });
-    } finally {
-      checkoutLockRef.current = false;
-      setIsCheckoutProcessing(false);
+    if (pagoError) {
+      setCartMessage({ type: 'error', message: pagoError.message || 'No se pudo iniciar el pago.' });
+      return;
     }
-  };
+
+    // El carrito se limpia en /pedido-confirmado, después de que Stripe redirige de vuelta
+    window.location.href = url;
+  } catch (error) {
+    setCartMessage({ type: 'error', message: error.message || 'No se pudo procesar el pedido.' });
+  } finally {
+    checkoutLockRef.current = false;
+    setIsCheckoutProcessing(false);
+  }
+};
 
   const catalogProps = {
     products,
@@ -662,6 +665,7 @@ function App() {
             )}
           />
           <Route path="/contacto" element={<Contact setActiveView={setActiveView} />} />
+        <Route path="/pedido-confirmado" element={<PedidoConfirmado setCart={setCart} />} />
           <Route path="/checkout" element={<Catalog {...catalogProps} />} />
           <Route
             path="/actualizar-contrasena"
