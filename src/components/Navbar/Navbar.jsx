@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import './Navbar.css';
-import { Search, User, ShoppingCart } from 'lucide-react';
+import { Menu, Search, ShoppingCart, User, X } from 'lucide-react';
 import logo from '../../assets/logo.jpeg';
 
 const Navbar = ({ 
@@ -15,11 +16,13 @@ const Navbar = ({
   setIsCartOpen, 
   cartCount 
 }) => {
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
   return (
     <header className="navbar-wrapper">
       <nav className="navbar-container">
         <div className="nav-top-row">
-          <div className="nav-brand" onClick={() => { setActiveView('home'); setSelectedCategory('all'); }}>
+          <div className="nav-brand" onClick={() => { setActiveView('home'); setSelectedCategory('all'); setIsMobileMenuOpen(false); }}>
             <img src={logo} alt="PC ASSEMBLY Logo" className="brand-logo-img" />
             <span className="brand-text">PC<span className="text-accent"> ASSEMBLY</span></span>
           </div>
@@ -32,6 +35,7 @@ const Navbar = ({
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
+                setIsMobileMenuOpen(false);
                 if (activeView !== 'catalog' && activeView !== 'home') {
                   setActiveView('catalog');
                 }
@@ -42,6 +46,7 @@ const Navbar = ({
               className="search-btn"
               onClick={() => {
                 setActiveView('catalog');
+                setIsMobileMenuOpen(false);
               }}
             >
               Buscar
@@ -56,26 +61,45 @@ const Navbar = ({
                 <button className="btn-logout" onClick={handleLogout}>Salir</button>
               </div>
             ) : (
-              <button className="nav-btn-action btn-glass" onClick={() => setIsLoginOpen(true)}>
+              <button
+                className="nav-btn-action btn-glass"
+                onClick={() => { setIsLoginOpen(true); setIsMobileMenuOpen(false); }}
+                aria-label="Iniciar sesión"
+              >
                 <span className="btn-icon"><User size={20} /></span>
                 <span className="btn-label">Iniciar Sesión</span>
               </button>
             )}
 
-            <button className="nav-btn-action btn-primary-solid" onClick={() => setIsCartOpen(true)}>
+            <button
+              className="nav-btn-action btn-primary-solid"
+              onClick={() => { setIsCartOpen(true); setIsMobileMenuOpen(false); }}
+              aria-label={`Abrir carrito con ${cartCount} productos`}
+            >
               <span className="btn-icon"><ShoppingCart size={20} /></span>
               <span className="btn-label">Mi Carrito</span>
               <span className="cart-badge">{cartCount}</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            className="mobile-menu-toggle"
+            aria-label={isMobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="primary-navigation"
+            onClick={() => setIsMobileMenuOpen((isOpen) => !isOpen)}
+          >
+            {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
         </div>
 
-        <div className="nav-bottom-row">
-          <ul className="nav-navlist">
+        <div className={`nav-bottom-row ${isMobileMenuOpen ? 'is-open' : ''}`}>
+          <ul className="nav-navlist" id="primary-navigation">
             <li>
               <button 
                 className={`nav-link-btn ${activeView === 'home' ? 'active' : ''}`}
-                onClick={() => { setActiveView('home'); setSelectedCategory('all'); }}
+                onClick={() => { setActiveView('home'); setSelectedCategory('all'); setIsMobileMenuOpen(false); }}
               >
                 Inicio
               </button>
@@ -83,7 +107,7 @@ const Navbar = ({
             <li>
               <button 
                 className={`nav-link-btn ${activeView === 'builder' ? 'active' : ''}`}
-                onClick={() => setActiveView('builder')}
+                onClick={() => { setActiveView('builder'); setIsMobileMenuOpen(false); }}
               >
                 PC Builder <span className="beta-tag">Interactivo</span>
               </button>
@@ -91,7 +115,7 @@ const Navbar = ({
             <li>
               <button 
                 className={`nav-link-btn ${activeView === 'catalog' ? 'active' : ''}`}
-                onClick={() => { setActiveView('catalog'); setSelectedCategory('all'); }}
+                onClick={() => { setActiveView('catalog'); setSelectedCategory('all'); setIsMobileMenuOpen(false); }}
               >
                 Catálogo
               </button>
@@ -99,11 +123,17 @@ const Navbar = ({
             <li>
               <button 
                 className={`nav-link-btn ${activeView === 'contact' ? 'active' : ''}`}
-                onClick={() => setActiveView('contact')}
+                onClick={() => { setActiveView('contact'); setIsMobileMenuOpen(false); }}
               >
                 Contacto
               </button>
             </li>
+            {user && (
+              <li className="mobile-session-action">
+                <span>{user.email?.split('@')[0] ?? 'Usuario'}</span>
+                <button type="button" onClick={handleLogout}>Cerrar sesión</button>
+              </li>
+            )}
           </ul>
         </div>
       </nav>

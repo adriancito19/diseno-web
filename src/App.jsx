@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { AnimatePresence, LazyMotion } from 'motion/react';
 import './App.css';
 import { supabase } from './services/supabaseClient';
 import { getProductos } from './services/productosService';
@@ -21,6 +29,7 @@ import LoginModal from './components/Modals/LoginModal';
 import Contact from './components/Contact/Contact';
 import PedidoConfirmado from './pages/PedidoConfirmado';
 import ResetPassword from './components/Auth/ResetPassword';
+import PageTransition from './components/PageTransition/PageTransition';
 
 const VIEW_PATHS = {
   home: '/',
@@ -62,11 +71,18 @@ const getGoogleAuthErrorMessage = (error) => {
     : 'No se pudo completar el inicio de sesión con Google. Inténtalo nuevamente.';
 };
 
+const loadMotionFeatures = () => import('./components/PageTransition/motionFeatures')
+  .then((module) => module.default);
+
 function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const productMatch = useMatch('/catalogo/:productId');
   const activeView = getActiveView(location.pathname);
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [location.pathname]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -620,63 +636,72 @@ function App() {
       />
 
       <main className="main-content-flow">
-        <Routes>
-          <Route
-            path="/"
-            element={(
-              <>
-                <Hero
-                  setActiveView={setActiveView}
-                  setSelectedCategory={setSelectedCategory}
-                  setSearchQuery={setSearchQuery}
-                  onProductDetail={(productId) => navigate(`/catalogo/${productId}`)}
+        <LazyMotion features={loadMotionFeatures} strict>
+          <AnimatePresence mode="wait" initial={false}>
+            <PageTransition key={location.pathname}>
+              <Routes location={location}>
+                <Route
+                  path="/"
+                  element={(
+                    <>
+                      <Hero
+                        setActiveView={setActiveView}
+                        setSelectedCategory={setSelectedCategory}
+                        setSearchQuery={setSearchQuery}
+                        onProductDetail={(productId) => navigate(`/catalogo/${productId}`)}
+                      />
+                      <Advantages />
+                      <Catalog {...catalogProps} products={products.slice(0, 3)} />
+                    </>
+                  )}
                 />
-                <Advantages />
-                <Catalog {...catalogProps} products={products.slice(0, 3)} />
-              </>
-            )}
-          />
-          <Route path="/catalogo" element={<Catalog {...catalogProps} />} />
-          <Route
-            path="/catalogo/:productId"
-            element={productsStatus === 'success' && !modalProduct
-              ? <Navigate to="/catalogo" replace />
-              : (
-                <ProductDetail
-                  modalProduct={modalProduct}
-                  closeProductDetail={closeProductDetail}
-                  addToCart={addToCart}
-                  viewProductDetail={viewProductDetail}
-                  products={dbProducts}
-                  status={productsStatus}
-                  errorMessage={productsError}
-                  onRetry={loadProducts}
+                <Route path="/catalogo" element={<Catalog {...catalogProps} />} />
+                <Route
+                  path="/catalogo/:productId"
+                  element={productsStatus === 'success' && !modalProduct
+                    ? <Navigate to="/catalogo" replace />
+                    : (
+                      <ProductDetail
+                        modalProduct={modalProduct}
+                        closeProductDetail={closeProductDetail}
+                        addToCart={addToCart}
+                        viewProductDetail={viewProductDetail}
+                        products={dbProducts}
+                        status={productsStatus}
+                        errorMessage={productsError}
+                        onRetry={loadProducts}
+                      />
+                    )}
                 />
-              )}
-          />
-          <Route
-            path="/pc-builder"
-            element={(
-              <PCBuilder
-                builderConfig={builderConfig}
-                setBuilderConfig={setBuilderConfig}
-                addCustomPcToCart={addCustomPcToCart}
-              />
-            )}
-          />
-          <Route path="/contacto" element={<Contact setActiveView={setActiveView} />} />
-        <Route path="/pedido-confirmado" element={<PedidoConfirmado setCart={setCart} />} />
-          <Route path="/checkout" element={<Catalog {...catalogProps} />} />
-          <Route
-            path="/actualizar-contrasena"
-            element={<ResetPassword onComplete={() => navigate('/')} />}
-          />
-          <Route
-            path="/auth/callback"
-            element={<p role="status">Completando inicio de sesión con Google...</p>}
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+                <Route
+                  path="/pc-builder"
+                  element={(
+                    <PCBuilder
+                      builderConfig={builderConfig}
+                      setBuilderConfig={setBuilderConfig}
+                      addCustomPcToCart={addCustomPcToCart}
+                    />
+                  )}
+                />
+                <Route path="/contacto" element={<Contact setActiveView={setActiveView} />} />
+                <Route
+                  path="/pedido-confirmado"
+                  element={<PedidoConfirmado setCart={setCart} />}
+                />
+                <Route path="/checkout" element={<Catalog {...catalogProps} />} />
+                <Route
+                  path="/actualizar-contrasena"
+                  element={<ResetPassword onComplete={() => navigate('/')} />}
+                />
+                <Route
+                  path="/auth/callback"
+                  element={<p role="status">Completando inicio de sesión con Google...</p>}
+                />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </PageTransition>
+          </AnimatePresence>
+        </LazyMotion>
       </main>
 
       <Footer

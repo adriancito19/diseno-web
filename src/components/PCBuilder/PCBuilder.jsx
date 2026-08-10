@@ -33,7 +33,8 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
               </label>
               <div className="selector-options-list">
                 {BUILDER_OPTIONS.cpu.map((opt) => (
-                  <div 
+                  <button
+                    type="button"
                     key={opt.id} 
                     className={`selector-option-item ${builderConfig.cpu.id === opt.id ? 'selected' : ''}`}
                     onClick={() => setBuilderConfig({ ...builderConfig, cpu: opt })}
@@ -42,7 +43,7 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
                       <span className="option-name">{opt.name}</span>
                     </div>
                     <span className="option-price">+${opt.price}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -54,7 +55,8 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
               </label>
               <div className="selector-options-list">
                 {BUILDER_OPTIONS.gpu.map((opt) => (
-                  <div 
+                  <button
+                    type="button"
                     key={opt.id} 
                     className={`selector-option-item ${builderConfig.gpu.id === opt.id ? 'selected' : ''}`}
                     onClick={() => setBuilderConfig({ ...builderConfig, gpu: opt })}
@@ -64,7 +66,7 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
                       {opt.id === 'rtx5090' && <span className="option-badge-green">RECOMENDADO</span>}
                     </div>
                     <span className="option-price">+${opt.price}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -76,7 +78,8 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
               </label>
               <div className="selector-options-list">
                 {BUILDER_OPTIONS.ram.map((opt) => (
-                  <div 
+                  <button
+                    type="button"
                     key={opt.id} 
                     className={`selector-option-item ${builderConfig.ram.id === opt.id ? 'selected' : ''}`}
                     onClick={() => setBuilderConfig({ ...builderConfig, ram: opt })}
@@ -85,7 +88,7 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
                       <span className="option-name">{opt.name}</span>
                     </div>
                     <span className="option-price">+${opt.price}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -97,7 +100,8 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
               </label>
               <div className="selector-options-list">
                 {BUILDER_OPTIONS.ssd.map((opt) => (
-                  <div 
+                  <button
+                    type="button"
                     key={opt.id} 
                     className={`selector-option-item ${builderConfig.ssd.id === opt.id ? 'selected' : ''}`}
                     onClick={() => setBuilderConfig({ ...builderConfig, ssd: opt })}
@@ -106,7 +110,7 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
                       <span className="option-name">{opt.name}</span>
                     </div>
                     <span className="option-price">+${opt.price}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -118,7 +122,8 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
               </label>
               <div className="selector-options-list">
                 {BUILDER_OPTIONS.gabinete.map((opt) => (
-                  <div 
+                  <button
+                    type="button"
                     key={opt.id} 
                     className={`selector-option-item ${builderConfig.gabinete.id === opt.id ? 'selected' : ''}`}
                     onClick={() => setBuilderConfig({ ...builderConfig, gabinete: opt })}
@@ -127,7 +132,7 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
                       <span className="option-name">{opt.name}</span>
                     </div>
                     <span className="option-price">+${opt.price}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -135,9 +140,9 @@ const PCBuilder = ({ builderConfig, setBuilderConfig, addCustomPcToCart }) => {
 
           {/* Right Column: Visual Summary and Price Live Calculator */}
           <div className="builder-preview-sticky-card">
-            <div className="builder-live-render-box" style={{ padding: 0, overflow: 'hidden' }}>
-              <div className="render-glow-pulse" style={{ zIndex: 0 }}></div>
-              <div style={{ position: 'relative', zIndex: 1, height: '450px' }}>
+            <div className="builder-live-render-box">
+              <div className="render-glow-pulse"></div>
+              <div className="builder-canvas-frame">
                 <PCScene builderConfig={builderConfig} />
               </div>
               <div className="builder-gabinete-label">

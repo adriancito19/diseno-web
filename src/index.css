@@ -62,7 +62,6 @@ body {
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
   line-height: 1.5;
 }
 
@@ -112,6 +111,7 @@ img {
 
 #root {
   width: 100%;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: none;
@@ -124,4 +124,3 @@ img {
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
-

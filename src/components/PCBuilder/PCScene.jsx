@@ -341,8 +341,9 @@ const PCScene = ({ builderConfig }) => {
   }, []);
 
   return (
-    <div style={{ width: '100%', height: '100%', minHeight: '450px', cursor: 'grab', background: '#050508' }}>
+    <div className="pc-scene-shell">
       <Canvas
+        style={{ touchAction: 'pan-y' }}
         camera={{ position: [4, 1.5, 5], fov: 45 }}
         dpr={[1, 1.75]}
         gl={{
@@ -427,6 +428,7 @@ const PCScene = ({ builderConfig }) => {
         {/* Controls */}
         <OrbitControls
           enablePan={false}
+          touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }}
           minDistance={3}
           maxDistance={10}
           autoRotate
