@@ -13,6 +13,7 @@ import { supabase } from './services/supabaseClient';
 import { getProductos } from './services/productosService';
 import { crearPedido } from './services/pedidosService';
 import { iniciarPagoStripe } from './services/pagosService';
+import { sendOrderConfirmationEmail } from './services/emailService';
 import { useLocalStorage } from './hooks/useLocalStorage';
 
 import { BUILDER_OPTIONS } from './constants/products';
@@ -584,6 +585,35 @@ function App() {
     if (error) {
       setCartMessage({ type: 'error', message: error.message || 'No se pudo procesar el pedido.' });
       return;
+    }
+
+    const subtotal = getCartTotal();
+    const customerName = user.user_metadata?.nombre
+      || user.user_metadata?.full_name
+      || user.email?.split('@')[0]
+      || 'Cliente';
+
+    try {
+      await sendOrderConfirmationEmail({
+        orderId: data.id_pedido,
+        orderDate: data.fecha_pedido ?? new Date(),
+        customerName,
+        customerEmail: user.email,
+        shippingAddress: '',
+        customerPhone: user.phone ?? user.user_metadata?.phone ?? '',
+        items: cartItems,
+        subtotal,
+        shippingCost: 0,
+        taxItbis: 0,
+        total: Number(data.total ?? subtotal),
+        paymentMethod: 'Tarjeta mediante Stripe',
+        cardLast4: '',
+        orderStatus: 'Pendiente de pago',
+        estimatedDelivery: '5–7 días laborables después de confirmar el pago',
+        currency: 'USD',
+      });
+    } catch (emailError) {
+      console.error('No se pudo enviar la confirmación del pedido por EmailJS:', emailError);
     }
 
     const { url, error: pagoError } = await iniciarPagoStripe(data.id_pedido);

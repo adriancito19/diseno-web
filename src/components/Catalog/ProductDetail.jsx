@@ -1,4 +1,5 @@
 import './ProductDetail.css';
+import { ShoppingCart } from 'lucide-react';
 
 const ProductDetail = ({
   modalProduct,
@@ -77,11 +78,12 @@ const ProductDetail = ({
                     : 'Agotado'}
                 </div>
                 <button
-                  className="btn-primary-solid btn-add-to-cart-large"
+                  className="btn-add-to-cart-large"
                   disabled={modalProduct.stock <= 0}
                   onClick={() => addToCart(modalProduct)}
                 >
-                  {modalProduct.stock > 0 ? 'Añadir al Carrito' : 'Producto agotado'}
+                  <ShoppingCart size={18} aria-hidden="true" />
+                  {modalProduct.stock > 0 ? 'Añadir al carrito' : 'Producto agotado'}
                 </button>
                 <div className="buy-box-meta">
                   <p>Vendido y gestionado por <span>PC ASSEMBLY</span></p>
